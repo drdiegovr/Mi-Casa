@@ -162,6 +162,8 @@ input:focus,select:focus{outline:2px solid var(--brand);outline-offset:-1px}
       <button class="btn ghost block" onclick="pedirPermiso()">Activar avisos de la app</button>
       <button class="btn ghost block" style="margin-top:8px" onclick="probarAviso()">Probar un aviso</button>
     </div>
+    <h2>Compartir entre iPhones</h2>
+    <div class="card" id="syncBox"></div>
     <h2>Lectura de tickets</h2>
     <div class="card">
       <div class="seg"><button id="modoLocal" onclick="setModo('local')">Gratis</button><button id="modoClaude" onclick="setModo('claude')">Inteligente (Claude)</button></div>
@@ -217,7 +219,7 @@ function cargar(){
   try{ const d = JSON.parse(localStorage.getItem(KEY)); if(d && d.movs) return d; }catch(e){}
   return {movs:[], insumos:[], servicios:[], meta:{}};
 }
-function guardar(){ localStorage.setItem(KEY, JSON.stringify(S)); render(); }
+function guardar(){ sellarCambios(); localStorage.setItem(KEY, JSON.stringify(S)); render(); programarSync(); }
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,7);
 
 /* ================== Fechas y formato ================== */
@@ -291,7 +293,7 @@ function render(){
   if(vista === 'finanzas') renderFinanzas();
   if(vista === 'insumos') renderInsumos();
   if(vista === 'servicios') renderServicios();
-  if(vista === 'ajustes') renderAjustesTicket();
+  if(vista === 'ajustes'){ renderAjustesTicket(); pintarSync(); }
   document.getElementById('camBtn').style.display = vista === 'ajustes' ? 'none' : '';
   document.getElementById('notifBanner').style.display =
     ('Notification' in window && Notification.permission === 'default' && esStandalone()) ? '' : 'none';
@@ -754,6 +756,145 @@ function guardarClave(){
 }
 function borrarClave(){ localStorage.removeItem(KEY_API); renderAjustesTicket(); toast('Clave borrada'); }
 
+/* ================== Sincronización entre iPhones (Supabase) ================== */
+// Cada registro lleva "upd" (cuándo cambió) y los borrados quedan anotados en S.borrados,
+// así dos iPhones pueden editar a la vez y al juntarse gana el cambio más reciente de cada registro.
+const KEY_SYNC = 'micasa.sync', COLS = ['movs','insumos','servicios'];
+const firma = r => { const {upd, ...resto} = r; return JSON.stringify(resto); };
+let FIRMAS = {};
+function tomarFirmas(){ FIRMAS = {}; COLS.forEach(c => S[c].forEach(r => FIRMAS[r.id] = firma(r))); }
+function sellarCambios(){
+  const ahora = Date.now(), vistos = {};
+  S.borrados = S.borrados || {};
+  COLS.forEach(c => S[c].forEach(r => { const f = firma(r); vistos[r.id] = f; if(FIRMAS[r.id] !== f) r.upd = ahora; }));
+  Object.keys(FIRMAS).forEach(id => { if(!(id in vistos)) S.borrados[id] = ahora; });
+  FIRMAS = vistos;
+}
+function fusionar(a, b){
+  const out = {borrados: {}}, lim = Date.now() - 180*864e5;
+  [a.borrados || {}, b.borrados || {}].forEach(bs => Object.entries(bs).forEach(([id, t]) => { if(t > lim) out.borrados[id] = Math.max(out.borrados[id] || 0, t); }));
+  COLS.forEach(c => {
+    const m = new Map();
+    [...(b[c] || []), ...(a[c] || [])].forEach(r => { const x = m.get(r.id); if(!x || (r.upd || 0) > (x.upd || 0)) m.set(r.id, r); });
+    out[c] = [...m.values()].filter(r => !(out.borrados[r.id] >= (r.upd || 0)));
+  });
+  return out;
+}
+const compartido = d => ({movs: d.movs, insumos: d.insumos, servicios: d.servicios, borrados: d.borrados || {}});
+const cfgSync = () => { try{ return JSON.parse(localStorage.getItem(KEY_SYNC)); }catch(e){ return null; } };
+async function rpc(cfg, fn, args){
+  const h = {'content-type': 'application/json', apikey: cfg.k};
+  if(cfg.k.startsWith('eyJ')) h.authorization = 'Bearer ' + cfg.k;
+  const r = await fetch(cfg.u.replace(/\/+$/,'') + '/rest/v1/rpc/' + fn, {method: 'POST', headers: h, body: JSON.stringify(args)});
+  if(!r.ok){ const t = await r.text().catch(() => ''); throw new Error(r.status === 401 || r.status === 403 ? 'La clave de Supabase no es válida' : r.status === 404 ? 'Falta correr el script de configuración en Supabase' : `Error ${r.status} ${t.slice(0,80)}`); }
+  return r.json();
+}
+let SYNC = {ocupado: false, otraVez: false, estado: '', ultimo: 0, timer: null};
+function programarSync(){ if(!cfgSync()) return; clearTimeout(SYNC.timer); SYNC.timer = setTimeout(sincronizar, 1200); }
+async function sincronizar(manual){
+  const cfg = cfgSync(); if(!cfg) return;
+  if(SYNC.ocupado){ SYNC.otraVez = true; return; }
+  SYNC.ocupado = true; SYNC.estado = 'Sincronizando…'; pintarSync();
+  try{
+    for(let intento = 0; intento < 4; intento++){
+      const filas = await rpc(cfg, 'leer_hogar', {p_codigo: cfg.c});
+      const remoto = filas[0] || {datos: {}, version: 0};
+      const fusion = fusionar(compartido(S), remoto.datos || {});
+      // aplica lo que llegó del otro iPhone sin marcarlo como cambio propio
+      const antes = JSON.stringify(compartido(S));
+      COLS.forEach(c => S[c] = fusion[c]); S.borrados = fusion.borrados; tomarFirmas();
+      localStorage.setItem(KEY, JSON.stringify(S));
+      if(JSON.stringify(compartido(S)) !== antes) render();
+      if(remoto.version && JSON.stringify(fusion) === JSON.stringify(fusionar(remoto.datos, {}))) break; // nube ya al día
+      const v = await rpc(cfg, 'guardar_hogar', {p_codigo: cfg.c, p_datos: fusion, p_version: remoto.version});
+      if(v != null) break; // si es null, otro iPhone guardó en medio: se vuelve a leer y fusionar
+    }
+    SYNC.ultimo = Date.now(); SYNC.estado = '';
+    if(manual) toast('Sincronizado');
+  }catch(e){
+    SYNC.estado = navigator.onLine === false ? 'Sin internet: se sincronizará al volver la conexión.' : 'No se pudo sincronizar: ' + e.message;
+    if(manual) toast(SYNC.estado);
+  }finally{
+    SYNC.ocupado = false; pintarSync();
+    if(SYNC.otraVez){ SYNC.otraVez = false; programarSync(); }
+  }
+}
+
+/* ---- Pantalla de Ajustes ---- */
+const codigoConexion = cfg => 'MICASA1.' + btoa(unescape(encodeURIComponent(JSON.stringify(cfg))));
+function leerCodigoConexion(txt){
+  try{ const c = JSON.parse(decodeURIComponent(escape(atob(txt.trim().replace(/^MICASA1\./, '')))));
+    if(c.u && c.k && c.c && c.c.length >= 24) return c; }catch(e){}
+  return null;
+}
+function pintarSync(){
+  const box = document.getElementById('syncBox'); if(!box || vista !== 'ajustes') return;
+  const cfg = cfgSync();
+  if(!cfg){
+    box.innerHTML = `<p style="margin:0 0 10px">Conecta dos o más iPhones para que vean y editen los mismos datos.</p>
+      <button class="btn block" onclick="formCrearHogar()">Crear hogar compartido</button>
+      <button class="btn ghost block" style="margin-top:8px" onclick="formUnirse()">Unirme con un código</button>`;
+    return;
+  }
+  const hace = SYNC.ultimo ? Math.round((Date.now() - SYNC.ultimo) / 60000) : null;
+  const est = SYNC.estado || (hace === null ? 'Conectado.' : hace < 1 ? '✅ Sincronizado hace un momento.' : `✅ Sincronizado hace ${hace} min.`);
+  box.innerHTML = `<p style="margin:0 0 10px">${esc(est)}</p>
+    <button class="btn block" onclick="sincronizar(true)">Sincronizar ahora</button>
+    <label>Código para conectar otro iPhone</label>
+    <textarea id="codConex" readonly rows="3" style="font-size:12px;font-family:ui-monospace,monospace">${esc(codigoConexion(cfg))}</textarea>
+    <div class="actions" style="margin-top:8px"><button class="btn ghost" onclick="copiarCodigo()">Copiar</button><button class="btn ghost" onclick="compartirCodigo()">Compartir</button></div>
+    <p class="hint">Quien tenga este código puede ver y cambiar los datos de tu hogar: compártelo solo con tu familia.</p>
+    <button class="btn danger block" style="margin-top:10px" onclick="desconectar()">Desconectar este iPhone</button>`;
+}
+async function copiarCodigo(){
+  const t = document.getElementById('codConex');
+  try{ await navigator.clipboard.writeText(t.value); toast('Código copiado'); }
+  catch(e){ t.select(); document.execCommand('copy'); toast('Código copiado'); }
+}
+async function compartirCodigo(){
+  const txt = document.getElementById('codConex').value;
+  if(navigator.share){ try{ await navigator.share({text: txt}); }catch(e){} } else copiarCodigo();
+}
+function formCrearHogar(){
+  abrirHoja(`<h3>Crear hogar compartido</h3>
+    <p class="hint" style="margin-top:0">Pega los datos de tu proyecto de Supabase (Project Settings → API).</p>
+    <label>Project URL</label><input id="sbUrl" placeholder="https://xxxx.supabase.co" autocapitalize="off" autocorrect="off">
+    <label>Clave pública (anon o publishable)</label><input id="sbKey" placeholder="eyJ… o sb_publishable_…" autocapitalize="off" autocorrect="off">
+    <p class="hint">Es la clave <b>pública</b>. Nunca pegues aquí la clave "service_role" o "secret".</p>
+    <div class="actions"><button class="btn ghost" onclick="cerrarHoja()">Cancelar</button><button class="btn" onclick="crearHogar()">Crear</button></div>`);
+}
+async function crearHogar(){
+  const u = val('sbUrl'), k = val('sbKey');
+  if(!/^https:\/\/.+/.test(u)) return toast('Revisa la Project URL');
+  if(!k || /service_role|sb_secret/.test(k) || (k.startsWith('eyJ') && /service_role/.test(atob(k.split('.')[1] || '')))) return toast('Usa la clave pública, no la secreta');
+  const b = crypto.getRandomValues(new Uint8Array(24));
+  const cfg = {u, k, c: Array.from(b, x => 'abcdefghijkmnpqrstuvwxyz23456789'[x % 32]).join('')};
+  try{ await rpc(cfg, 'leer_hogar', {p_codigo: cfg.c}); }catch(e){ return toast(e.message); }
+  localStorage.setItem(KEY_SYNC, JSON.stringify(cfg)); cerrarHoja();
+  await sincronizar(); toast('Hogar creado. Ahora conecta el otro iPhone con el código.'); pintarSync();
+}
+function formUnirse(){
+  abrirHoja(`<h3>Unirme a un hogar</h3>
+    <p class="hint" style="margin-top:0">En el otro iPhone, ve a Ajustes → Compartir entre iPhones y copia el código.</p>
+    <label>Código de conexión</label><textarea id="codIn" rows="4" placeholder="MICASA1.…" autocapitalize="off" autocorrect="off"></textarea>
+    <label>¿Qué hago con lo que ya hay en este iPhone?</label>
+    <select id="unirModo"><option value="juntar">Juntarlo con los datos del hogar</option><option value="reemplazar">Borrarlo y usar solo los datos del hogar</option></select>
+    <div class="actions"><button class="btn ghost" onclick="cerrarHoja()">Cancelar</button><button class="btn" onclick="unirse()">Conectar</button></div>`);
+}
+async function unirse(){
+  const cfg = leerCodigoConexion(val('codIn'));
+  if(!cfg) return toast('Ese código no es válido');
+  try{ const f = await rpc(cfg, 'leer_hogar', {p_codigo: cfg.c}); if(!f.length) return toast('No encontré ese hogar. Revisa el código.'); }
+  catch(e){ return toast(e.message); }
+  if(val('unirModo') === 'reemplazar'){ COLS.forEach(c => S[c] = []); S.borrados = {}; tomarFirmas(); }
+  localStorage.setItem(KEY_SYNC, JSON.stringify(cfg)); cerrarHoja();
+  await sincronizar(); toast('Conectado al hogar'); pintarSync();
+}
+function desconectar(){
+  if(!confirm('Este iPhone dejará de sincronizar. Tus datos se quedan aquí y en el otro iPhone. ¿Continuar?')) return;
+  localStorage.removeItem(KEY_SYNC); SYNC.ultimo = 0; SYNC.estado = ''; pintarSync(); toast('Desconectado');
+}
+
 /* ================== Respaldo ================== */
 function exportarJSON(){ descargar(JSON.stringify(S, null, 1), `mi-casa-respaldo-${hoyISO()}.json`, 'application/json'); }
 function importarJSON(input){
@@ -763,7 +904,7 @@ function importarJSON(input){
    .catch(() => toast('Ese archivo no es un respaldo válido')); input.value = '';
 }
 function borrarTodo(){
-  if(confirm('¿Borrar TODOS tus datos? No se puede deshacer.')){ S = {movs:[], insumos:[], servicios:[], meta:{}}; guardar(); toast('Datos borrados'); }
+  if(confirm(cfgSync() ? '¿Borrar TODOS los datos del hogar? También se borrarán en los otros iPhones conectados. No se puede deshacer.' : '¿Borrar TODOS tus datos? No se puede deshacer.')){ S = {movs:[], insumos:[], servicios:[], meta:{}}; guardar(); toast('Datos borrados'); }
 }
 function cargarEjemplos(){
   const h = hoyISO(), mes = h.slice(0,7);
@@ -787,9 +928,13 @@ function cargarEjemplos(){
 
 /* ================== Arranque ================== */
 if('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(()=>{});
+tomarFirmas();
 render();
 revisarAvisos(false);
-document.addEventListener('visibilitychange', () => { if(!document.hidden){ render(); revisarAvisos(false); } });
+sincronizar();
+document.addEventListener('visibilitychange', () => { if(!document.hidden){ render(); revisarAvisos(false); sincronizar(); } });
+setInterval(() => { if(!document.hidden) sincronizar(); }, 30000);
+addEventListener('online', () => sincronizar());
 </script>
 </body>
 </html>
