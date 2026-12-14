@@ -1,5 +1,5 @@
 // Guarda la app para que funcione sin internet
-const CACHE = 'micasa-v5';
+const CACHE = 'micasa-v7';
 const ARCHIVOS = ['./', 'index.html', 'manifest.json', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(ARCHIVOS))); self.skipWaiting(); });
 self.addEventListener('activate', e => {
