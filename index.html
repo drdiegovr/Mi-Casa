@@ -1,0 +1,795 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f766e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Mi Casa">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<title>Mi Casa</title>
+<style>
+:root{
+  --bg:#f4f6f5;--card:#fff;--text:#16211f;--muted:#66736f;--line:#e3e8e6;
+  --brand:#0f766e;--brand-soft:#d9f0ec;--red:#c2410c;--red-soft:#fde8dc;
+  --amber:#a16207;--amber-soft:#fdf3d0;--green:#15803d;--green-soft:#dcf3e3;
+  --radius:16px;
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#0e1413;--card:#172120;--text:#e8efed;--muted:#93a29e;--line:#26332f;
+  --brand:#2dd4bf;--brand-soft:#123b36;--red:#fb923c;--red-soft:#3b2114;
+  --amber:#facc15;--amber-soft:#3a3212;--green:#4ade80;--green-soft:#143221;}
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--text);
+  font:16px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;background:var(--bg);
+  padding:calc(env(safe-area-inset-top) + 14px) 18px 10px}
+header h1{margin:0;font-size:28px;letter-spacing:-.02em}
+.cam{display:flex;align-items:center;gap:6px;background:var(--brand-soft);color:var(--brand);padding:9px 13px;border-radius:12px;font-weight:600;font-size:14px}
+.cam svg{width:20px;height:20px}
+header p{margin:2px 0 0;color:var(--muted);font-size:14px}
+main{padding:4px 16px calc(96px + env(safe-area-inset-bottom));max-width:640px;margin:0 auto}
+section.view{display:none}section.view.on{display:block}
+.card{background:var(--card);border-radius:var(--radius);padding:14px 16px;margin:0 0 12px;
+  box-shadow:0 1px 2px rgba(0,0,0,.04);border:1px solid var(--line)}
+h2{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:20px 4px 8px;font-weight:600}
+.row{display:flex;align-items:center;gap:12px}
+.grow{flex:1;min-width:0}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+.stat small{display:block;color:var(--muted);font-size:12px}
+.stat b{display:block;font-size:16px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pos{color:var(--green)}.neg{color:var(--red)}
+.item{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
+.item:first-child{border-top:0}
+.item .t{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.item .s{color:var(--muted);font-size:13px}
+.amt{font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}
+.pill{display:inline-block;font-size:12px;font-weight:600;padding:3px 9px;border-radius:99px;white-space:nowrap}
+.p-red{background:var(--red-soft);color:var(--red)}
+.p-amber{background:var(--amber-soft);color:var(--amber)}
+.p-green{background:var(--green-soft);color:var(--green)}
+.bar{height:6px;border-radius:9px;background:var(--line);overflow:hidden;margin-top:6px}
+.bar i{display:block;height:100%;background:var(--brand);border-radius:9px}
+.bar.red i{background:var(--red)}.bar.amber i{background:var(--amber)}
+button{font:inherit;border:0;cursor:pointer}
+.btn{background:var(--brand);color:#fff;padding:12px 16px;border-radius:12px;font-weight:600}
+@media (prefers-color-scheme:dark){.btn{color:#06201c}}
+.btn.ghost{background:var(--brand-soft);color:var(--brand)}
+.btn.sm{padding:7px 12px;font-size:14px;border-radius:10px}
+.btn.danger{background:var(--red-soft);color:var(--red)}
+.btn.block{width:100%}
+.fab{position:fixed;right:18px;bottom:calc(84px + env(safe-area-inset-bottom));width:56px;height:56px;
+  border-radius:50%;background:var(--brand);color:#fff;font-size:30px;line-height:56px;text-align:center;
+  box-shadow:0 6px 18px rgba(15,118,110,.35);z-index:6}
+@media (prefers-color-scheme:dark){.fab{color:#06201c}}
+nav{position:fixed;left:0;right:0;bottom:0;z-index:7;display:flex;background:var(--card);
+  border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
+nav button{flex:1;background:none;color:var(--muted);font-size:11px;padding:4px 0;display:flex;flex-direction:column;align-items:center;gap:2px;position:relative}
+nav button svg{width:24px;height:24px}
+nav button.on{color:var(--brand)}
+nav .dot{position:absolute;top:0;left:calc(50% + 6px);min-width:17px;height:17px;border-radius:9px;background:var(--red);color:#fff;font-size:11px;line-height:17px;padding:0 4px}
+.empty{color:var(--muted);text-align:center;padding:18px 8px;font-size:15px}
+.seg{display:flex;background:var(--line);border-radius:10px;padding:2px;gap:2px}
+.seg button{flex:1;background:none;padding:7px;border-radius:8px;color:var(--text);font-size:14px}
+.seg button.on{background:var(--card);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.1)}
+.month{display:flex;align-items:center;justify-content:space-between;margin:4px 0 10px}
+.month button{background:var(--card);border:1px solid var(--line);color:var(--text);width:36px;height:36px;border-radius:10px;font-size:18px}
+.month b{}
+/* hoja modal */
+.sheet-bg{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:20;display:none}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:21;background:var(--card);border-radius:20px 20px 0 0;
+  padding:10px 18px calc(18px + env(safe-area-inset-bottom));max-height:92vh;overflow:auto;
+  transform:translateY(105%);transition:transform .25s ease;max-width:640px;margin:0 auto}
+.sheet.on{transform:none}
+.sheet .grab{width:40px;height:5px;border-radius:3px;background:var(--line);margin:0 auto 10px}
+.sheet h3{margin:4px 0 14px;font-size:20px}
+label{display:block;font-size:13px;color:var(--muted);margin:12px 0 5px;font-weight:500}
+input,select,textarea{width:100%;font:inherit;font-size:16px;color:var(--text);background:var(--bg);
+  border:1px solid var(--line);border-radius:11px;padding:11px 12px;-webkit-appearance:none;appearance:none}
+input:focus,select:focus{outline:2px solid var(--brand);outline-offset:-1px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.actions{display:flex;gap:10px;margin-top:18px}.actions .btn{flex:1}
+.check{display:flex;gap:10px;align-items:center;margin-top:14px;font-size:15px;color:var(--text)}
+.check input{width:22px;height:22px;-webkit-appearance:auto;appearance:auto}
+.hint{font-size:13px;color:var(--muted);margin:8px 2px 0}
+.toast{position:fixed;left:50%;bottom:calc(150px + env(safe-area-inset-bottom));transform:translateX(-50%);
+  background:var(--text);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;z-index:30;
+  opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw;text-align:center}
+.toast.on{opacity:1}
+.banner{background:var(--brand-soft);color:var(--text);border:0}
+.banner p{margin:0 0 10px;font-size:14px}
+.ic{width:38px;height:38px;border-radius:11px;display:flex;align-items:center;justify-content:center;font-size:19px;flex:none;background:var(--bg)}
+</style>
+</head>
+<body>
+<header><div class="row"><div class="grow"><h1 id="title">Inicio</h1><p id="subtitle"></p></div><button class="cam" id="camBtn" onclick="escanearTicket()" aria-label="Escanear ticket"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/></svg><span>Ticket</span></button></div></header>
+<input type="file" id="ticketIn" accept="image/*" style="display:none" onchange="leerTicket(this)">
+
+<main>
+  <!-- INICIO -->
+  <section class="view on" id="v-inicio">
+    <div class="card banner" id="notifBanner" style="display:none">
+      <p>Activa los avisos para que la app te recuerde lo que hay que resurtir o pagar cada vez que la abras.</p>
+      <button class="btn sm" onclick="pedirPermiso()">Activar avisos</button>
+    </div>
+    <div class="card banner" id="installBanner" style="display:none">
+      <p><b>Instálala en tu iPhone:</b> en Safari toca <b>Compartir</b> → <b>Agregar a inicio</b>. Así se abre como app y puede mandarte avisos.</p>
+    </div>
+    <h2>Este mes</h2>
+    <div class="stats" id="homeStats"></div>
+    <h2>Por resurtir o pagar</h2>
+    <div class="card" id="homePend"></div>
+    <h2>Próximos 30 días</h2>
+    <div class="card" id="homeNext"></div>
+  </section>
+
+  <!-- FINANZAS -->
+  <section class="view" id="v-finanzas">
+    <div class="month"><button onclick="moverMes(-1)">‹</button><b id="mesLabel"></b><button onclick="moverMes(1)">›</button></div>
+    <div class="stats" id="finStats"></div>
+    <h2>Gastos por categoría</h2>
+    <div class="card" id="finCats"></div>
+    <h2>Movimientos</h2>
+    <div class="card" id="finList"></div>
+  </section>
+
+  <!-- INSUMOS -->
+  <section class="view" id="v-insumos">
+    <div class="card" id="insList"></div>
+    <p class="hint">Cuando compres algo, toca <b>Resurtí</b>: se reinicia el conteo y, si quieres, se registra el gasto.</p>
+  </section>
+
+  <!-- SERVICIOS -->
+  <section class="view" id="v-servicios">
+    <div class="card" id="srvList"></div>
+    <p class="hint">Al tocar <b>Pagué</b> se registra el gasto y la fecha avanza al siguiente periodo.</p>
+  </section>
+
+  <!-- AJUSTES -->
+  <section class="view" id="v-ajustes">
+    <h2>Recordatorios</h2>
+    <div class="card">
+      <p style="margin:0 0 10px">Para recibir avisos aunque no abras la app, agrega todos los vencimientos al Calendario de tu iPhone. El Calendario te notificará en la fecha.</p>
+      <button class="btn block" onclick="exportarCalendario()">Agregar todo al Calendario</button>
+      <p class="hint">Si cambias fechas después, vuelve a exportarlos.</p>
+      <div style="height:10px"></div>
+      <button class="btn ghost block" onclick="pedirPermiso()">Activar avisos de la app</button>
+      <button class="btn ghost block" style="margin-top:8px" onclick="probarAviso()">Probar un aviso</button>
+    </div>
+    <h2>Lectura de tickets</h2>
+    <div class="card">
+      <div class="seg"><button id="modoLocal" onclick="setModo('local')">Gratis</button><button id="modoClaude" onclick="setModo('claude')">Inteligente (Claude)</button></div>
+      <p class="hint"><b>Gratis:</b> lee el texto en tu celular, sin costo. Funciona bien con tickets nítidos, pero los nombres de producto pueden salir abreviados o con errores.<br>
+      <b>Inteligente:</b> usa Claude para entender el ticket, con nombres claros y mucho más preciso. Necesita tu propia clave de API de Anthropic y cuesta unos centavos por ticket.</p>
+      <div id="claveBox" style="display:none">
+        <label>Clave de API de Anthropic</label>
+        <input id="claveIn" type="password" autocomplete="off" placeholder="sk-ant-…">
+        <p class="hint" id="claveEstado"></p>
+        <div class="actions" style="margin-top:8px"><button class="btn ghost" onclick="borrarClave()">Borrar clave</button><button class="btn" onclick="guardarClave()">Guardar clave</button></div>
+        <p class="hint">Se crea en console.anthropic.com → API Keys. Queda guardada solo en este celular y no se incluye en los respaldos. La foto del ticket se envía a Anthropic para leerla.</p>
+      </div>
+    </div>
+    <h2>Respaldo</h2>
+    <div class="card">
+      <p style="margin:0 0 10px">Tus datos se guardan solo en este celular. Haz un respaldo de vez en cuando.</p>
+      <button class="btn ghost block" onclick="exportarJSON()">Guardar respaldo</button>
+      <button class="btn ghost block" style="margin-top:8px" onclick="document.getElementById('fileIn').click()">Restaurar respaldo</button>
+      <input type="file" id="fileIn" accept="application/json,.json" style="display:none" onchange="importarJSON(this)">
+    </div>
+    <h2>Datos</h2>
+    <div class="card">
+      <button class="btn ghost block" onclick="cargarEjemplos()">Cargar ejemplos</button>
+      <button class="btn danger block" style="margin-top:8px" onclick="borrarTodo()">Borrar todo</button>
+    </div>
+  </section>
+</main>
+
+<button class="fab" id="fab" onclick="fabAccion()" aria-label="Agregar">+</button>
+
+<nav id="nav">
+  <button data-v="inicio" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Inicio<span class="dot" id="dotInicio" hidden></span></button>
+  <button data-v="finanzas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h3"/></svg>Finanzas</button>
+  <button data-v="insumos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 7h12l-1 13H7z"/><path d="M9 7V5a3 3 0 0 1 6 0v2"/></svg>Insumos</button>
+  <button data-v="servicios"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg>Servicios</button>
+  <button data-v="ajustes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Ajustes</button>
+</nav>
+
+<div class="sheet-bg" id="sheetBg" onclick="cerrarHoja()"></div>
+<div class="sheet" id="sheet"><div class="grab"></div><div id="sheetBody"></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ================== Datos ================== */
+const KEY = 'micasa.v1';
+const CATS_GASTO = ['Súper y despensa','Insumos del hogar','Servicios','Renta / hipoteca','Transporte','Comida fuera','Salud','Educación','Entretenimiento','Ropa','Mascotas','Deudas','Otros'];
+const CATS_INGRESO = ['Sueldo','Honorarios','Ventas','Regalos','Reembolsos','Otros'];
+const CATS_INSUMO = {'Limpieza':'🧽','Cocina':'🍳','Baño':'🧻','Despensa':'🥫','Mascotas':'🐾','Botiquín':'💊','Otro':'📦'};
+const ICON_SRV = {'Luz':'💡','Agua':'🚰','Gas':'🔥','Internet':'📶','Teléfono':'📱','Renta':'🏠','Streaming':'📺','Seguro':'🛡️','Mantenimiento':'🔧','Otro':'🧾'};
+
+let S = cargar();
+function cargar(){
+  try{ const d = JSON.parse(localStorage.getItem(KEY)); if(d && d.movs) return d; }catch(e){}
+  return {movs:[], insumos:[], servicios:[], meta:{}};
+}
+function guardar(){ localStorage.setItem(KEY, JSON.stringify(S)); render(); }
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,7);
+
+/* ================== Fechas y formato ================== */
+const hoyISO = () => iso(new Date());
+function iso(d){ const z = n => String(n).padStart(2,'0'); return d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate()); }
+function parse(s){ const [y,m,d] = s.split('-').map(Number); return new Date(y, m-1, d); }
+function sumDias(s, n){ const d = parse(s); d.setDate(d.getDate()+n); return iso(d); }
+function sumMeses(s, n){ const d = parse(s), dia = d.getDate(); d.setDate(1); d.setMonth(d.getMonth()+n);
+  const fin = new Date(d.getFullYear(), d.getMonth()+1, 0).getDate(); d.setDate(Math.min(dia, fin)); return iso(d); }
+function diasEntre(a, b){ return Math.round((parse(b) - parse(a)) / 864e5); }
+const money = n => (n<0?'-':'') + '$' + Math.abs(n).toLocaleString('es-MX',{minimumFractionDigits:2, maximumFractionDigits:2});
+const money0 = n => (n<0?'-':'') + '$' + Math.round(Math.abs(n)).toLocaleString('es-MX');
+const fFecha = s => parse(s).toLocaleDateString('es-MX',{day:'numeric', month:'short'});
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function cuando(dias){
+  if(dias < -1) return `hace ${-dias} días`; if(dias === -1) return 'ayer';
+  if(dias === 0) return 'hoy'; if(dias === 1) return 'mañana'; return `en ${dias} días`;
+}
+
+/* ================== Estado de vencimientos ================== */
+function estadoInsumo(x){
+  const vence = sumDias(x.ultimo, +x.duracion), dias = diasEntre(hoyISO(), vence);
+  const pct = Math.max(0, Math.min(1, dias / x.duracion));
+  return {vence, dias, pct, nivel: dias < 0 ? 'red' : dias <= +x.aviso ? 'amber' : 'green'};
+}
+function estadoServicio(x){
+  const dias = diasEntre(hoyISO(), x.proximo);
+  return {vence:x.proximo, dias, nivel: dias < 0 ? 'red' : dias <= +x.aviso ? 'amber' : 'green'};
+}
+function pendientes(){
+  const out = [];
+  S.insumos.forEach(x => { const e = estadoInsumo(x); out.push({tipo:'ins', x, ...e}); });
+  S.servicios.forEach(x => { const e = estadoServicio(x); out.push({tipo:'srv', x, ...e}); });
+  return out.sort((a,b) => a.dias - b.dias);
+}
+function pill(e){
+  const txt = e.tipo === 'ins'
+    ? (e.dias < 0 ? 'Se acabó ' + cuando(e.dias) : 'Se acaba ' + cuando(e.dias))
+    : (e.dias < 0 ? 'Venció ' + cuando(e.dias) : 'Vence ' + cuando(e.dias));
+  return `<span class="pill p-${e.nivel}">${txt}</span>`;
+}
+
+/* ================== Navegación ================== */
+let vista = 'inicio', mesVer = hoyISO().slice(0,7), filtroTipo = 'todos';
+const TITULOS = {inicio:'Inicio', finanzas:'Finanzas', insumos:'Insumos', servicios:'Servicios', ajustes:'Ajustes'};
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => ir(b.dataset.v));
+function ir(v){
+  vista = v;
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+  document.querySelectorAll('section.view').forEach(s => s.classList.toggle('on', s.id === 'v-'+v));
+  document.getElementById('fab').style.display = v === 'ajustes' ? 'none' : '';
+  scrollTo(0,0); render();
+}
+function moverMes(n){ mesVer = sumMeses(mesVer+'-01', n).slice(0,7); render(); }
+function fabAccion(){
+  if(vista === 'insumos') return formInsumo();
+  if(vista === 'servicios') return formServicio();
+  formMov();
+}
+
+/* ================== Render ================== */
+function render(){
+  document.getElementById('title').textContent = TITULOS[vista];
+  const hoy = new Date();
+  document.getElementById('subtitle').textContent = hoy.toLocaleDateString('es-MX',{weekday:'long', day:'numeric', month:'long'});
+  const pend = pendientes(), urg = pend.filter(e => e.nivel !== 'green');
+  const dot = document.getElementById('dotInicio'); dot.hidden = !urg.length; dot.textContent = urg.length;
+  if(navigator.setAppBadge){ urg.length ? navigator.setAppBadge(urg.length).catch(()=>{}) : navigator.clearAppBadge().catch(()=>{}); }
+
+  if(vista === 'inicio') renderInicio(pend, urg);
+  if(vista === 'finanzas') renderFinanzas();
+  if(vista === 'insumos') renderInsumos();
+  if(vista === 'servicios') renderServicios();
+  if(vista === 'ajustes') renderAjustesTicket();
+  document.getElementById('camBtn').style.display = vista === 'ajustes' ? 'none' : '';
+  document.getElementById('notifBanner').style.display =
+    ('Notification' in window && Notification.permission === 'default' && esStandalone()) ? '' : 'none';
+  document.getElementById('installBanner').style.display = (!esStandalone() && /iPhone|iPad/.test(navigator.userAgent)) ? '' : 'none';
+}
+function totalesMes(mes){
+  let ing = 0, gas = 0;
+  S.movs.filter(m => m.fecha.startsWith(mes)).forEach(m => m.tipo === 'ingreso' ? ing += +m.monto : gas += +m.monto);
+  return {ing, gas, bal: ing - gas};
+}
+function statsHTML(t){
+  return `<div class="stat"><small>Ingresos</small><b class="pos">${money0(t.ing)}</b></div>
+          <div class="stat"><small>Gastos</small><b class="neg">${money0(t.gas)}</b></div>
+          <div class="stat"><small>Balance</small><b class="${t.bal>=0?'pos':'neg'}">${money0(t.bal)}</b></div>`;
+}
+function pendItem(e){
+  const icon = e.tipo === 'ins' ? (CATS_INSUMO[e.x.cat] || '📦') : (ICON_SRV[e.x.tipo] || '🧾');
+  const sub = e.tipo === 'ins' ? esc(e.x.cat) : money(+e.x.monto);
+  const btn = e.tipo === 'ins'
+    ? `<button class="btn sm" onclick="formResurtir('${e.x.id}')">Resurtí</button>`
+    : `<button class="btn sm" onclick="formPagar('${e.x.id}')">Pagué</button>`;
+  return `<div class="item"><div class="ic">${icon}</div><div class="grow"><div class="t">${esc(e.x.nombre)}</div>
+    <div class="s">${sub} · ${pill(e)}</div></div>${btn}</div>`;
+}
+function renderInicio(pend, urg){
+  document.getElementById('homeStats').innerHTML = statsHTML(totalesMes(hoyISO().slice(0,7)));
+  document.getElementById('homePend').innerHTML = urg.length ? urg.map(pendItem).join('')
+    : `<div class="empty">${pend.length ? '✅ Todo al día. Nada por resurtir ni pagar.' : 'Agrega tus insumos y servicios para recibir recordatorios.'}</div>`;
+  const prox = pend.filter(e => e.nivel === 'green' && e.dias <= 30);
+  document.getElementById('homeNext').innerHTML = prox.length ? prox.map(pendItem).join('') : '<div class="empty">Nada más en los próximos 30 días.</div>';
+}
+function renderFinanzas(){
+  const mesD = parse(mesVer+'-01');
+  document.getElementById('mesLabel').textContent = mesD.toLocaleDateString('es-MX',{month:'long', year:'numeric'}).replace(/^./, c => c.toUpperCase());
+  const t = totalesMes(mesVer);
+  document.getElementById('finStats').innerHTML = statsHTML(t);
+  const movs = S.movs.filter(m => m.fecha.startsWith(mesVer)).sort((a,b) => b.fecha.localeCompare(a.fecha) || b.id.localeCompare(a.id));
+  const porCat = {};
+  movs.filter(m => m.tipo === 'gasto').forEach(m => porCat[m.cat] = (porCat[m.cat]||0) + +m.monto);
+  const cats = Object.entries(porCat).sort((a,b) => b[1]-a[1]);
+  const max = cats.length ? cats[0][1] : 1;
+  document.getElementById('finCats').innerHTML = cats.length ? cats.map(([c,v]) =>
+    `<div style="margin:8px 0"><div class="row"><span class="grow">${esc(c)}</span><span class="amt">${money(v)}</span>
+     <span class="s" style="color:var(--muted);font-size:12px;width:38px;text-align:right">${Math.round(v/t.gas*100)}%</span></div>
+     <div class="bar"><i style="width:${v/max*100}%"></i></div></div>`).join('') : '<div class="empty">Sin gastos este mes.</div>';
+  document.getElementById('finList').innerHTML = movs.length ? movs.map(m =>
+    `<div class="item" onclick="formMov('${m.id}')"><div class="grow"><div class="t">${esc(m.nota || m.cat)}</div>
+     <div class="s">${fFecha(m.fecha)} · ${esc(m.cat)}</div></div>
+     <span class="amt ${m.tipo==='ingreso'?'pos':'neg'}">${m.tipo==='ingreso'?'+':'-'}${money(+m.monto)}</span></div>`).join('')
+    : '<div class="empty">Toca + para registrar un ingreso o gasto.</div>';
+}
+function renderInsumos(){
+  const xs = S.insumos.map(x => ({x, ...estadoInsumo(x)})).sort((a,b) => a.dias - b.dias);
+  document.getElementById('insList').innerHTML = xs.length ? xs.map(e =>
+    `<div class="item"><div class="ic">${CATS_INSUMO[e.x.cat]||'📦'}</div>
+     <div class="grow" onclick="formInsumo('${e.x.id}')"><div class="t">${esc(e.x.nombre)}</div>
+     <div class="s">${pill({...e, tipo:'ins'})} · dura ~${e.x.duracion} días</div>
+     <div class="bar ${e.nivel==='green'?'':e.nivel}"><i style="width:${Math.max(4, e.pct*100)}%"></i></div></div>
+     <button class="btn sm ${e.nivel==='green'?'ghost':''}" onclick="formResurtir('${e.x.id}')">Resurtí</button></div>`).join('')
+    : '<div class="empty">Toca + para agregar un insumo (detergente, papel, gas, croquetas…).</div>';
+}
+function renderServicios(){
+  const xs = S.servicios.map(x => ({x, ...estadoServicio(x)})).sort((a,b) => a.dias - b.dias);
+  const FREQ = {1:'mensual', 2:'bimestral', 3:'trimestral', 6:'semestral', 12:'anual'};
+  document.getElementById('srvList').innerHTML = xs.length ? xs.map(e =>
+    `<div class="item"><div class="ic">${ICON_SRV[e.x.tipo]||'🧾'}</div>
+     <div class="grow" onclick="formServicio('${e.x.id}')"><div class="t">${esc(e.x.nombre)}</div>
+     <div class="s">${money(+e.x.monto)} ${FREQ[e.x.freq]||''} · ${fFecha(e.x.proximo)}</div>
+     <div style="margin-top:4px">${pill({...e, tipo:'srv'})}</div></div>
+     <button class="btn sm ${e.nivel==='green'?'ghost':''}" onclick="formPagar('${e.x.id}')">Pagué</button></div>`).join('')
+    : '<div class="empty">Toca + para agregar un servicio (luz, agua, internet…).</div>';
+}
+
+/* ================== Hoja modal ================== */
+function abrirHoja(html){
+  document.getElementById('sheetBody').innerHTML = html;
+  document.getElementById('sheetBg').style.display = 'block';
+  requestAnimationFrame(() => document.getElementById('sheet').classList.add('on'));
+}
+function cerrarHoja(){
+  document.getElementById('sheet').classList.remove('on');
+  setTimeout(() => document.getElementById('sheetBg').style.display = 'none', 200);
+}
+const opts = (arr, sel) => arr.map(o => `<option ${o===sel?'selected':''}>${esc(o)}</option>`).join('');
+const val = id => document.getElementById(id).value.trim();
+function toast(t){ const el = document.getElementById('toast'); el.textContent = t; el.classList.add('on'); setTimeout(() => el.classList.remove('on'), 2200); }
+
+/* ---- Movimientos ---- */
+function formMov(id){
+  const m = S.movs.find(x => x.id === id) || {tipo:'gasto', monto:'', cat:CATS_GASTO[0], fecha:hoyISO(), nota:''};
+  abrirHoja(`<h3>${id?'Editar':'Nuevo'} movimiento</h3>
+    <div class="seg" id="segTipo"><button data-t="gasto" class="${m.tipo==='gasto'?'on':''}">Gasto</button><button data-t="ingreso" class="${m.tipo==='ingreso'?'on':''}">Ingreso</button></div>
+    <label>Monto</label><input id="fMonto" type="number" inputmode="decimal" step="0.01" placeholder="0.00" value="${m.monto}">
+    <label>Categoría</label><select id="fCat"></select>
+    <div class="two"><div><label>Fecha</label><input id="fFecha" type="date" value="${m.fecha}"></div>
+    <div><label>Nota</label><input id="fNota" placeholder="Opcional" value="${esc(m.nota)}"></div></div>
+    <div class="actions">${id?`<button class="btn danger" onclick="borrar('movs','${id}')">Borrar</button>`:''}<button class="btn" onclick="guardarMov('${id||''}')">Guardar</button></div>`);
+  let tipo = m.tipo;
+  const setCats = () => document.getElementById('fCat').innerHTML = opts(tipo==='gasto'?CATS_GASTO:CATS_INGRESO, m.cat);
+  setCats();
+  document.querySelectorAll('#segTipo button').forEach(b => b.onclick = () => {
+    tipo = b.dataset.t; document.querySelectorAll('#segTipo button').forEach(x => x.classList.toggle('on', x===b)); setCats(); });
+  window._tipoMov = () => tipo;
+  if(!id) setTimeout(() => document.getElementById('fMonto').focus(), 250);
+}
+function guardarMov(id){
+  const monto = parseFloat(val('fMonto'));
+  if(!(monto > 0)) return toast('Escribe un monto mayor a 0');
+  const m = {id:id||uid(), tipo:_tipoMov(), monto, cat:val('fCat'), fecha:val('fFecha')||hoyISO(), nota:val('fNota')};
+  if(id) S.movs[S.movs.findIndex(x => x.id === id)] = m; else S.movs.push(m);
+  cerrarHoja(); guardar(); toast('Guardado');
+}
+function borrar(col, id){
+  if(!confirm('¿Borrar este registro?')) return;
+  S[col] = S[col].filter(x => x.id !== id); cerrarHoja(); guardar(); toast('Borrado');
+}
+
+/* ---- Insumos ---- */
+function formInsumo(id){
+  const x = S.insumos.find(i => i.id === id) || {nombre:'', cat:'Limpieza', duracion:30, ultimo:hoyISO(), aviso:5, costo:''};
+  abrirHoja(`<h3>${id?'Editar':'Nuevo'} insumo</h3>
+    <label>Nombre</label><input id="iNom" placeholder="Ej. Detergente, papel de baño, gas" value="${esc(x.nombre)}">
+    <label>Categoría</label><select id="iCat">${opts(Object.keys(CATS_INSUMO), x.cat)}</select>
+    <div class="two"><div><label>¿Cuántos días te dura?</label><input id="iDur" type="number" inputmode="numeric" min="1" value="${x.duracion}"></div>
+    <div><label>Avisarme antes (días)</label><input id="iAv" type="number" inputmode="numeric" min="0" value="${x.aviso}"></div></div>
+    <div class="two"><div><label>Última vez que compraste</label><input id="iUlt" type="date" value="${x.ultimo}"></div>
+    <div><label>Costo aprox.</label><input id="iCosto" type="number" inputmode="decimal" step="0.01" placeholder="Opcional" value="${x.costo}"></div></div>
+    <div class="actions">${id?`<button class="btn danger" onclick="borrar('insumos','${id}')">Borrar</button>`:''}<button class="btn" onclick="guardarInsumo('${id||''}')">Guardar</button></div>
+    ${id?`<button class="btn ghost block" style="margin-top:10px" onclick="exportarCalendario('${id}')">Agregar al Calendario</button>`:''}`);
+}
+function guardarInsumo(id){
+  const nombre = val('iNom'), duracion = parseInt(val('iDur'));
+  if(!nombre) return toast('Escribe un nombre');
+  if(!(duracion > 0)) return toast('¿Cuántos días te dura?');
+  const x = {id:id||uid(), nombre, cat:val('iCat'), duracion, aviso:parseInt(val('iAv'))||0, ultimo:val('iUlt')||hoyISO(), costo:parseFloat(val('iCosto'))||''};
+  if(id) S.insumos[S.insumos.findIndex(i => i.id === id)] = x; else S.insumos.push(x);
+  cerrarHoja(); guardar(); toast('Guardado');
+}
+function formResurtir(id){
+  const x = S.insumos.find(i => i.id === id), real = diasEntre(x.ultimo, hoyISO());
+  const sugerir = real > 0 && Math.abs(real - x.duracion) >= 3;
+  abrirHoja(`<h3>Resurtí: ${esc(x.nombre)}</h3>
+    <label>¿Cuánto pagaste?</label><input id="rCosto" type="number" inputmode="decimal" step="0.01" placeholder="Opcional" value="${x.costo}">
+    <label class="check"><input type="checkbox" id="rGasto" checked> Registrar como gasto en Finanzas</label>
+    ${sugerir?`<label class="check"><input type="checkbox" id="rAjuste" checked> Esta vez duró ${real} días. Usar eso como nueva duración (antes ${x.duracion}).</label>`:''}
+    <div class="actions"><button class="btn ghost" onclick="cerrarHoja()">Cancelar</button><button class="btn" onclick="resurtir('${id}')">Listo</button></div>`);
+}
+function resurtir(id){
+  const x = S.insumos.find(i => i.id === id), costo = parseFloat(val('rCosto'));
+  const aj = document.getElementById('rAjuste');
+  if(aj && aj.checked) x.duracion = diasEntre(x.ultimo, hoyISO());
+  x.ultimo = hoyISO();
+  if(costo > 0){ x.costo = costo;
+    if(document.getElementById('rGasto').checked) S.movs.push({id:uid(), tipo:'gasto', monto:costo, cat:'Insumos del hogar', fecha:hoyISO(), nota:x.nombre}); }
+  cerrarHoja(); guardar(); toast(`Listo. Te aviso en ~${Math.max(0, x.duracion - x.aviso)} días`);
+}
+
+/* ---- Servicios ---- */
+function formServicio(id){
+  const x = S.servicios.find(i => i.id === id) || {nombre:'', tipo:'Luz', monto:'', freq:1, proximo:sumDias(hoyISO(), 15), aviso:3};
+  const F = [[1,'Mensual'],[2,'Bimestral'],[3,'Trimestral'],[6,'Semestral'],[12,'Anual']];
+  abrirHoja(`<h3>${id?'Editar':'Nuevo'} servicio</h3>
+    <div class="two"><div><label>Tipo</label><select id="sTipo">${opts(Object.keys(ICON_SRV), x.tipo)}</select></div>
+    <div><label>Nombre</label><input id="sNom" placeholder="Ej. CFE, Telmex" value="${esc(x.nombre)}"></div></div>
+    <div class="two"><div><label>Monto aprox.</label><input id="sMonto" type="number" inputmode="decimal" step="0.01" value="${x.monto}"></div>
+    <div><label>Cada cuándo</label><select id="sFreq">${F.map(([v,t]) => `<option value="${v}" ${+x.freq===v?'selected':''}>${t}</option>`).join('')}</select></div></div>
+    <div class="two"><div><label>Próximo pago</label><input id="sProx" type="date" value="${x.proximo}"></div>
+    <div><label>Avisarme antes (días)</label><input id="sAv" type="number" inputmode="numeric" min="0" value="${x.aviso}"></div></div>
+    <div class="actions">${id?`<button class="btn danger" onclick="borrar('servicios','${id}')">Borrar</button>`:''}<button class="btn" onclick="guardarServicio('${id||''}')">Guardar</button></div>
+    ${id?`<button class="btn ghost block" style="margin-top:10px" onclick="exportarCalendario('${id}')">Agregar al Calendario</button>`:''}`);
+}
+function guardarServicio(id){
+  const tipo = val('sTipo'), nombre = val('sNom') || tipo, monto = parseFloat(val('sMonto')) || 0;
+  const x = {id:id||uid(), tipo, nombre, monto, freq:parseInt(val('sFreq')), proximo:val('sProx')||hoyISO(), aviso:parseInt(val('sAv'))||0};
+  if(id) S.servicios[S.servicios.findIndex(i => i.id === id)] = x; else S.servicios.push(x);
+  cerrarHoja(); guardar(); toast('Guardado');
+}
+function formPagar(id){
+  const x = S.servicios.find(i => i.id === id);
+  abrirHoja(`<h3>Pagué: ${esc(x.nombre)}</h3>
+    <label>Monto pagado</label><input id="pMonto" type="number" inputmode="decimal" step="0.01" value="${x.monto}">
+    <label class="check"><input type="checkbox" id="pGasto" checked> Registrar como gasto en Finanzas</label>
+    <p class="hint">El siguiente pago quedará para el ${fFecha(sumMeses(x.proximo, +x.freq))}.</p>
+    <div class="actions"><button class="btn ghost" onclick="cerrarHoja()">Cancelar</button><button class="btn" onclick="pagar('${id}')">Listo</button></div>`);
+}
+function pagar(id){
+  const x = S.servicios.find(i => i.id === id), monto = parseFloat(val('pMonto'));
+  if(monto > 0 && document.getElementById('pGasto').checked)
+    S.movs.push({id:uid(), tipo:'gasto', monto, cat:'Servicios', fecha:hoyISO(), nota:x.nombre});
+  if(monto > 0) x.monto = monto;
+  x.proximo = sumMeses(x.proximo, +x.freq);
+  cerrarHoja(); guardar(); toast('Pago registrado');
+}
+
+/* ================== Avisos ================== */
+const esStandalone = () => window.navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+async function pedirPermiso(){
+  if(!('Notification' in window)) return toast(esStandalone() ? 'Este dispositivo no permite avisos' : 'Primero instala la app en tu pantalla de inicio');
+  const p = await Notification.requestPermission();
+  toast(p === 'granted' ? 'Avisos activados' : 'Avisos no permitidos'); render(); revisarAvisos(true);
+}
+async function notificar(titulo, cuerpo){
+  if(!('Notification' in window) || Notification.permission !== 'granted') return false;
+  try{ const reg = await navigator.serviceWorker?.ready; if(reg) await reg.showNotification(titulo, {body:cuerpo, icon:'icon-192.png', badge:'icon-192.png', tag:'micasa'}); else new Notification(titulo, {body:cuerpo}); return true; }
+  catch(e){ try{ new Notification(titulo, {body:cuerpo}); return true; }catch(_){ return false; } }
+}
+async function revisarAvisos(forzar){
+  const urg = pendientes().filter(e => e.nivel !== 'green');
+  if(!urg.length) return;
+  if(!forzar && S.meta.ultimoAviso === hoyISO()) return;
+  const nombres = urg.slice(0,4).map(e => e.x.nombre).join(', ') + (urg.length > 4 ? ` y ${urg.length-4} más` : '');
+  if(await notificar(urg.length === 1 ? '1 pendiente en casa' : `${urg.length} pendientes en casa`, nombres)){
+    S.meta.ultimoAviso = hoyISO(); localStorage.setItem(KEY, JSON.stringify(S));
+  }
+}
+async function probarAviso(){
+  if(!(await notificar('Mi Casa', 'Así se verán tus recordatorios.'))) toast('Primero activa los avisos');
+}
+
+/* ---- Calendario (.ics) ---- */
+function icsFecha(s){ return s.replace(/-/g,''); }
+function icsEsc(s){ return String(s).replace(/[\\;,]/g, m => '\\'+m).replace(/\n/g,'\\n'); }
+function evento(uidEv, fecha, titulo, desc, rrule){
+  const fin = icsFecha(sumDias(fecha, 1)), stamp = new Date().toISOString().replace(/[-:]/g,'').slice(0,15)+'Z';
+  return ['BEGIN:VEVENT', `UID:${uidEv}@micasa`, `DTSTAMP:${stamp}`, `DTSTART;VALUE=DATE:${icsFecha(fecha)}`, `DTEND;VALUE=DATE:${fin}`,
+    `SUMMARY:${icsEsc(titulo)}`, `DESCRIPTION:${icsEsc(desc)}`, rrule ? `RRULE:${rrule}` : null,
+    'BEGIN:VALARM','ACTION:DISPLAY',`DESCRIPTION:${icsEsc(titulo)}`,'TRIGGER:PT9H','END:VALARM','END:VEVENT'].filter(Boolean).join('\r\n');
+}
+function exportarCalendario(soloId){
+  const evs = [];
+  S.insumos.filter(x => !soloId || x.id === soloId).forEach(x => {
+    const vence = sumDias(x.ultimo, x.duracion), avisar = sumDias(vence, -x.aviso);
+    evs.push(evento('ins-'+x.id+'-'+x.ultimo, avisar < hoyISO() ? hoyISO() : avisar, `🛒 Resurtir ${x.nombre}`, `Se acaba aprox. el ${fFecha(vence)}.`));
+  });
+  S.servicios.filter(x => !soloId || x.id === soloId).forEach(x => {
+    const avisar = sumDias(x.proximo, -x.aviso);
+    evs.push(evento('srv-'+x.id, avisar, `💳 Pagar ${x.nombre} (${money(+x.monto)})`, `Vence el ${fFecha(x.proximo)}.`, `FREQ=MONTHLY;INTERVAL=${x.freq}`));
+  });
+  if(!evs.length) return toast('No hay nada que exportar');
+  const ics = ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//MiCasa//ES','CALSCALE:GREGORIAN', ...evs, 'END:VCALENDAR'].join('\r\n');
+  descargar(ics, 'mi-casa-recordatorios.ics', 'text/calendar');
+}
+async function descargar(texto, nombre, tipo){
+  const file = new File([texto], nombre, {type:tipo});
+  if(navigator.canShare && navigator.canShare({files:[file]}) && /iPhone|iPad/.test(navigator.userAgent)){
+    try{ await navigator.share({files:[file], title:nombre}); return; }catch(e){ if(e.name === 'AbortError') return; }
+  }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = nombre;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+
+/* ================== Tickets (foto / cámara) ================== */
+const KEY_API = 'micasa.apikey', KEY_MODO = 'micasa.ocr';
+const modoLectura = () => localStorage.getItem(KEY_MODO) || 'local';
+function escanearTicket(){ document.getElementById('ticketIn').click(); }
+
+// Reduce la foto para que sea rápida de leer y de enviar
+function prepararImagen(file, max = 1600){
+  return new Promise((ok, mal) => {
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => {
+      const k = Math.min(1, max / Math.max(img.width, img.height));
+      const c = document.createElement('canvas'); c.width = Math.round(img.width*k); c.height = Math.round(img.height*k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+      ok({canvas: c, base64: c.toDataURL('image/jpeg', 0.85).split(',')[1]});
+    };
+    img.onerror = () => mal(new Error('No pude abrir la imagen'));
+    img.src = url;
+  });
+}
+function hojaProgreso(txt){
+  abrirHoja(`<h3>Leyendo ticket…</h3><p id="progTxt" style="color:var(--muted)">${esc(txt)}</p>
+    <div class="bar"><i id="progBar" style="width:5%"></i></div><div style="height:12px"></div>`);
+}
+function progreso(txt, pct){
+  const t = document.getElementById('progTxt'), b = document.getElementById('progBar');
+  if(t) t.textContent = txt; if(b && pct != null) b.style.width = Math.max(5, pct*100) + '%';
+}
+async function leerTicket(input){
+  const file = input.files[0]; input.value = ''; if(!file) return;
+  const modo = modoLectura(), key = localStorage.getItem(KEY_API);
+  hojaProgreso('Preparando la foto…');
+  try{
+    const img = await prepararImagen(file);
+    let datos;
+    if(modo === 'claude' && key){ progreso('Claude está leyendo el ticket…', .4); datos = await leerConClaude(img.base64, key); }
+    else datos = await leerLocal(img.canvas);
+    revisarTicket(datos);
+  }catch(e){
+    abrirHoja(`<h3>No pude leer el ticket</h3><p>${esc(e.message || e)}</p>
+      <p class="hint">Intenta con una foto más cercana, derecha y con buena luz.</p>
+      <div class="actions"><button class="btn ghost" onclick="cerrarHoja()">Cerrar</button><button class="btn" onclick="cerrarHoja();setTimeout(escanearTicket,250)">Otra foto</button></div>`);
+  }
+}
+
+/* ---- Lectura inteligente con Claude (requiere clave de API propia) ---- */
+const ESQUEMA_TICKET = {
+  type: 'object', additionalProperties: false, required: ['tienda','fecha','total','articulos'],
+  properties: {
+    tienda: {type: 'string', description: 'Nombre comercial de la tienda'},
+    fecha: {type: 'string', description: 'Fecha de compra en formato AAAA-MM-DD, o cadena vacía si no aparece'},
+    total: {type: 'number', description: 'Total pagado en pesos'},
+    articulos: {type: 'array', items: {
+      type: 'object', additionalProperties: false, required: ['nombre','cantidad','precio'],
+      properties: {
+        nombre: {type: 'string', description: 'Nombre del producto, legible y sin códigos (ej. "Detergente Ariel 1.5 kg")'},
+        cantidad: {type: 'number'},
+        precio: {type: 'number', description: 'Importe total de la línea en pesos, ya con descuentos'}
+      }}}
+  }
+};
+async function leerConClaude(base64, key){
+  const r = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      'x-api-key': key,
+      'anthropic-version': '2026-10-21',
+      'anthropic-beta': 'server-side-fallback-2026-07-01',
+      'anthropic-dangerous-direct-browser-access': 'true'
+    },
+    body: JSON.stringify({
+      model: 'claude-opus-5-5',
+      max_tokens: 8000,
+      fallbacks: 'default',
+      output_config: {effort: 'low', format: {type: 'json_schema', schema: ESQUEMA_TICKET}},
+      messages: [{role: 'user', content: [
+        {type: 'image', source: {type: 'base64', media_type: 'image/jpeg', data: base64}},
+        {type: 'text', text: 'Es un ticket de compra de México. Extrae la tienda, la fecha, el total pagado y cada artículo comprado. ' +
+          'No incluyas como artículos el subtotal, IVA, cambio, forma de pago, puntos ni descuentos generales. ' +
+          'Si un descuento aplica a un artículo, réstalo de su precio. Escribe los nombres de forma legible, expandiendo abreviaturas obvias.'}
+      ]}]
+    })
+  });
+  const d = await r.json().catch(() => ({}));
+  if(!r.ok){
+    if(r.status === 401) throw new Error('La clave de API no es válida. Revísala en Ajustes.');
+    throw new Error(d.error?.message || `Error del servicio (${r.status})`);
+  }
+  if(d.stop_reason === 'refusal') throw new Error('Claude no pudo procesar esta imagen.');
+  const txt = (d.content || []).filter(b => b.type === 'text').map(b => b.text).join('');
+  try{ return JSON.parse(txt); }catch(e){ throw new Error('La respuesta llegó incompleta. Intenta de nuevo.'); }
+}
+
+/* ---- Lectura gratuita en el celular (Tesseract, se descarga la primera vez) ---- */
+function cargarScript(src){
+  return new Promise((ok, mal) => { const s = document.createElement('script'); s.src = src; s.onload = ok;
+    s.onerror = () => mal(new Error('Se necesita internet la primera vez para descargar el lector de tickets.')); document.head.appendChild(s); });
+}
+async function leerLocal(canvas){
+  if(!window.Tesseract){ progreso('Descargando el lector (solo la primera vez)…', .1); await cargarScript('https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js'); }
+  // escala de grises y más contraste: los tickets térmicos salen pálidos
+  const ctx = canvas.getContext('2d'), im = ctx.getImageData(0, 0, canvas.width, canvas.height), p = im.data;
+  for(let i = 0; i < p.length; i += 4){ let g = .3*p[i] + .59*p[i+1] + .11*p[i+2]; g = Math.max(0, Math.min(255, (g-128)*1.6 + 140)); p[i] = p[i+1] = p[i+2] = g; }
+  ctx.putImageData(im, 0, 0);
+  const res = await Tesseract.recognize(canvas, 'spa', {logger: m => {
+    if(m.status === 'recognizing text') progreso('Leyendo el texto…', .3 + m.progress*.7);
+    else progreso('Preparando el lector…', .2);
+  }});
+  return interpretarTexto(res.data.text);
+}
+function numero(s){ return parseFloat(String(s).replace(/\s/g,'').replace(/,(\d{2})$/, '.$1').replace(/,/g,'')); }
+function interpretarTexto(texto){
+  const lineas = texto.split('\n').map(l => l.replace(/\s+/g,' ').trim()).filter(Boolean);
+  const NO = /SUB ?TOTAL|\bIVA\b|IEPS|CAMBIO|EFECTIVO|TARJETA|PAGO|AHORR|DESC|PUNTOS|SALDO|RFC|TOTAL|ARTICULOS|ARTÍCULOS|CAJ|FOLIO|TEL|AUTORIZ|REDONDEO|PROPINA/i;
+  let tienda = lineas.find(l => /[A-Za-zÁÉÍÓÚÑ]{3,}/.test(l)) || '', fecha = '', total = 0;
+  for(const l of lineas){
+    const f = l.match(/\b(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})\b/);
+    if(f && !fecha){ let [_, d, m, y] = f; if(y.length === 2) y = '20'+y; if(+m <= 12 && +d <= 31) fecha = `${y}-${m.padStart(2,'0')}-${d.padStart(2,'0')}`; }
+    if(/\bTOTAL\b/i.test(l) && !/SUB ?TOTAL/i.test(l)){ const n = l.match(/(\d[\d,]*[.,]\d{2})/g); if(n) total = Math.max(total, numero(n[n.length-1])); }
+  }
+  const articulos = [];
+  for(const l of lineas){
+    if(NO.test(l)) continue;
+    const m = l.match(/^(.*?[A-Za-zÁÉÍÓÚÑáéíóúñ].*?)\s+\$?\s?(-?\d{1,5}[.,]\d{2})\s*[A-Z*]{0,2}$/);
+    if(!m) continue;
+    let nombre = m[1].replace(/^\d{6,}\s*/, '').replace(/^\d+\s*(PZ|PZA|KG|X)?\s+/i, '').replace(/[^\wÁÉÍÓÚÑáéíóúñ .%\/-]/g,'').trim();
+    const precio = numero(m[2]);
+    if(nombre.length < 3 || !(precio > 0)) continue;
+    articulos.push({nombre: nombre.charAt(0) + nombre.slice(1).toLowerCase(), cantidad: 1, precio});
+  }
+  if(!total) total = articulos.reduce((a, x) => a + x.precio, 0);
+  if(!articulos.length && !total) throw new Error('No encontré artículos ni total en la foto.');
+  return {tienda: tienda.slice(0, 40), fecha, total: Math.round(total*100)/100, articulos};
+}
+
+/* ---- Revisar e importar ---- */
+const normal = s => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9 ]/g,' ');
+function buscarInsumo(nombre){
+  const IGN = ['para','con','sin','del','las','los','pza','paq','liq'];
+  const pals = t => normal(t).split(' ').filter(w => w.length >= 3 && !/^\d/.test(w) && !IGN.includes(w));
+  // coincide si una palabra es abreviatura de la otra ("det" ~ "detergente") o comparten raíz
+  const igual = (a, b) => b.startsWith(a) || a.startsWith(b) || (a.length >= 5 && a.slice(0,5) === b.slice(0,5));
+  const pal = pals(nombre);
+  let mejor = null, max = 0;
+  S.insumos.forEach(x => {
+    const px = pals(x.nombre);
+    const pts = pal.filter(a => px.some(b => igual(a, b))).length;
+    if(pts > max){ max = pts; mejor = x; }
+  });
+  return mejor;
+}
+let TICKET = null;
+function revisarTicket(d){
+  const arts = (d.articulos || []).map(a => ({...a, ins: buscarInsumo(a.nombre)?.id || ''}));
+  TICKET = {...d, articulos: arts};
+  const fecha = /^\d{4}-\d{2}-\d{2}$/.test(d.fecha || '') && d.fecha <= hoyISO() ? d.fecha : hoyISO();
+  const optsIns = sel => `<option value="">No es insumo</option>` +
+    S.insumos.map(x => `<option value="${x.id}" ${x.id===sel?'selected':''}>Resurtí: ${esc(x.nombre)}</option>`).join('') +
+    `<option value="nuevo">+ Agregar como insumo nuevo</option>`;
+  abrirHoja(`<h3>Revisa el ticket</h3>
+    <div class="two"><div><label>Tienda</label><input id="tTienda" value="${esc(d.tienda || '')}"></div>
+    <div><label>Fecha</label><input id="tFecha" type="date" value="${fecha}"></div></div>
+    <div class="two"><div><label>Total</label><input id="tTotal" type="number" inputmode="decimal" step="0.01" value="${d.total || ''}"></div>
+    <div><label>Categoría del gasto</label><select id="tCat">${opts(CATS_GASTO, 'Súper y despensa')}</select></div></div>
+    <label class="check"><input type="checkbox" id="tGasto" checked> Registrar el total como gasto en Finanzas</label>
+    <h2 style="margin:18px 0 4px">Artículos (${arts.length})</h2>
+    <p class="hint" style="margin-top:0">Indica cuáles son insumos de la casa para reiniciar su conteo.</p>
+    ${arts.length ? arts.map((a, i) => `<div class="item" style="flex-wrap:wrap">
+      <div class="grow"><input id="tN${i}" value="${esc(a.nombre)}" style="padding:7px 9px"></div>
+      <input id="tP${i}" type="number" inputmode="decimal" step="0.01" value="${a.precio}" style="width:92px;padding:7px 9px">
+      <select id="tI${i}" style="flex-basis:100%;padding:7px 9px;font-size:14px${a.ins?';border-color:var(--brand)':''}">${optsIns(a.ins)}</select></div>`).join('')
+      : '<div class="empty">No se detectaron artículos, pero puedes registrar el total.</div>'}
+    <div class="actions"><button class="btn ghost" onclick="cerrarHoja()">Cancelar</button><button class="btn" onclick="importarTicket()">Importar</button></div>`);
+}
+function importarTicket(){
+  const tienda = val('tTienda') || 'Ticket', fecha = val('tFecha') || hoyISO(), total = parseFloat(val('tTotal'));
+  let resurtidos = 0, nuevos = 0;
+  TICKET.articulos.forEach((a, i) => {
+    const sel = document.getElementById('tI'+i).value, nombre = val('tN'+i), precio = parseFloat(val('tP'+i)) || '';
+    if(!sel) return;
+    if(sel === 'nuevo'){
+      S.insumos.push({id: uid(), nombre, cat: 'Otro', duracion: 30, ultimo: fecha, aviso: 5, costo: precio}); nuevos++;
+    } else {
+      const x = S.insumos.find(z => z.id === sel); if(!x) return;
+      if(fecha >= x.ultimo){ x.ultimo = fecha; if(precio) x.costo = precio; } resurtidos++;
+    }
+  });
+  const gasto = total > 0 && document.getElementById('tGasto').checked;
+  if(gasto) S.movs.push({id: uid(), tipo: 'gasto', monto: total, cat: val('tCat'), fecha, nota: tienda});
+  cerrarHoja(); guardar();
+  const partes = [gasto ? 'gasto registrado' : '',
+    resurtidos ? `${resurtidos} insumo${resurtidos>1?'s':''} resurtido${resurtidos>1?'s':''}` : '',
+    nuevos ? `${nuevos} insumo${nuevos>1?'s':''} nuevo${nuevos>1?'s':''} (revisa cuántos días duran)` : ''].filter(Boolean);
+  toast('Ticket importado: ' + (partes.join(', ') || 'sin cambios'));
+}
+
+/* ---- Ajustes de lectura ---- */
+function renderAjustesTicket(){
+  const m = modoLectura(), k = localStorage.getItem(KEY_API);
+  document.getElementById('modoLocal').classList.toggle('on', m === 'local');
+  document.getElementById('modoClaude').classList.toggle('on', m === 'claude');
+  document.getElementById('claveBox').style.display = m === 'claude' ? '' : 'none';
+  document.getElementById('claveEstado').textContent = k ? 'Clave guardada en este celular (termina en …' + k.slice(-4) + ').' : 'Aún no hay clave guardada.';
+}
+function setModo(m){ localStorage.setItem(KEY_MODO, m); renderAjustesTicket(); }
+function guardarClave(){
+  const k = val('claveIn'); if(!k) return toast('Pega tu clave primero');
+  localStorage.setItem(KEY_API, k); document.getElementById('claveIn').value = ''; renderAjustesTicket(); toast('Clave guardada');
+}
+function borrarClave(){ localStorage.removeItem(KEY_API); renderAjustesTicket(); toast('Clave borrada'); }
+
+/* ================== Respaldo ================== */
+function exportarJSON(){ descargar(JSON.stringify(S, null, 1), `mi-casa-respaldo-${hoyISO()}.json`, 'application/json'); }
+function importarJSON(input){
+  const f = input.files[0]; if(!f) return;
+  f.text().then(t => { const d = JSON.parse(t); if(!d.movs) throw 0;
+    if(confirm('Esto reemplaza tus datos actuales con el respaldo. ¿Continuar?')){ S = d; S.meta = S.meta||{}; guardar(); toast('Respaldo restaurado'); } })
+   .catch(() => toast('Ese archivo no es un respaldo válido')); input.value = '';
+}
+function borrarTodo(){
+  if(confirm('¿Borrar TODOS tus datos? No se puede deshacer.')){ S = {movs:[], insumos:[], servicios:[], meta:{}}; guardar(); toast('Datos borrados'); }
+}
+function cargarEjemplos(){
+  const h = hoyISO(), mes = h.slice(0,7);
+  S.insumos.push(
+    {id:uid(), nombre:'Detergente para ropa', cat:'Limpieza', duracion:30, ultimo:sumDias(h,-27), aviso:5, costo:189},
+    {id:uid(), nombre:'Papel de baño', cat:'Baño', duracion:21, ultimo:sumDias(h,-23), aviso:3, costo:145},
+    {id:uid(), nombre:'Croquetas', cat:'Mascotas', duracion:45, ultimo:sumDias(h,-10), aviso:7, costo:650},
+    {id:uid(), nombre:'Garrafón de agua', cat:'Cocina', duracion:7, ultimo:sumDias(h,-2), aviso:1, costo:45});
+  S.servicios.push(
+    {id:uid(), tipo:'Luz', nombre:'Luz (CFE)', monto:480, freq:2, proximo:sumDias(h,2), aviso:5},
+    {id:uid(), tipo:'Internet', nombre:'Internet', monto:499, freq:1, proximo:sumDias(h,12), aviso:3},
+    {id:uid(), tipo:'Agua', nombre:'Agua', monto:260, freq:2, proximo:sumDias(h,25), aviso:5});
+  S.movs.push(
+    {id:uid(), tipo:'ingreso', monto:25000, cat:'Sueldo', fecha:mes+'-01', nota:'Quincena'},
+    {id:uid(), tipo:'gasto', monto:1850, cat:'Súper y despensa', fecha:mes+'-03', nota:'Súper'},
+    {id:uid(), tipo:'gasto', monto:520, cat:'Comida fuera', fecha:mes+'-06', nota:'Cena'},
+    {id:uid(), tipo:'gasto', monto:499, cat:'Servicios', fecha:mes+'-05', nota:'Internet'},
+    {id:uid(), tipo:'gasto', monto:900, cat:'Transporte', fecha:mes+'-08', nota:'Gasolina'});
+  guardar(); toast('Ejemplos cargados'); ir('inicio');
+}
+
+/* ================== Arranque ================== */
+if('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(()=>{});
+render();
+revisarAvisos(false);
+document.addEventListener('visibilitychange', () => { if(!document.hidden){ render(); revisarAvisos(false); } });
+</script>
+</body>
+</html>
